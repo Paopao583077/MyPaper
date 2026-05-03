@@ -1,0 +1,113 @@
+\documentclass{xduugthesis}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, calc, shapes.geometric, backgrounds, fit}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% --- 学院特殊格式自定义 ---
+\usepackage{setspace}
+\setstretch{1.5} % 全文1.5倍行距
+
+% 调整页边距：上3cm, 下2cm, 内侧3cm, 外侧2cm, 装订线1cm
+\usepackage{geometry}
+\geometry{
+  top=3cm,
+  bottom=2cm,
+  inner=3cm,
+  outer=2cm,
+  bindingoffset=1cm,
+  headheight=2cm,
+  footskip=1cm
+}
+
+% 调整标题格式：节标题居中，宋体，四号
+\ctexset{
+  section = {
+    format = {\centering\zihao{4}\songti},
+    name = {,},
+    number = {\thesection}
+  },
+  subsection = {
+    format = {\zihao{-4}\songti}, % 小四宋体，左对齐
+  }
+}
+
+% 自定义页眉：左侧题目，右侧章标题，0.75磅底线
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[CE]{\zihao{5}\songti 基于多模态深度学习的社交媒体谣言监测系统设计与实现} % 偶数页页眉（左面页眉）
+\fancyhead[CO]{\zihao{5}\songti \leftmark} % 奇数页页眉（右眉章标题）
+\fancyhead[LE,RO]{\zihao{-5}\songti \thepage} % 页码排在最外侧
+\renewcommand{\headrulewidth}{0.75pt} % 0.75磅底线
+
+\xdusetup{
+  info = {
+    title = {基于多模态深度学习的\\社交媒体谣言监测系统设计与实现},
+    author = {郑为},
+    department = {计算机科学与技术学院},
+    major = {计算机科学与技术},
+    class-id = {2203014},
+    student-id = {22009290043},
+    supervisor = {王静},
+    bib-resource = {ref.bib},
+    abstract = {chapters/abstract_zh.tex},
+    abstract* = {chapters/abstract_en.tex},
+    keywords = {多模态深度学习\quad 谣言监测\quad BERT\quad ResNet\quad 注意力机制}, % 使用\quad实现均匀间隔不加符号
+    keywords* = {Multimodal Deep Learning\quad Rumor Detection\quad BERT\quad ResNet\quad Attention Mechanism},
+    acknowledgements = {chapters/acknowledge.tex}
+    }
+  }
+
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{caption}
+\captionsetup[figure]{font=small, skip=2pt} % 图名：五号（宋体由文档类默认继承）
+\captionsetup[table]{font=small, skip=2pt}  % 表名：五号（宋体由文档类默认继承）
+
+\lstset{
+    language=Python,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    stringstyle=\color{orange},
+    commentstyle=\color{gray},
+    breaklines=true,
+    frame=single
+}
+
+\usepackage{float} % 引入强制位置浮动宏包，用于解决图表乱跑和嵌入文字的问题
+\usepackage{algorithm}
+\usepackage{algpseudocodex}
+\algrenewcommand{\algorithmicrequire}{\textbf{输入：}}
+\algrenewcommand{\algorithmicensure}{\textbf{输出：}}
+
+% 强制消除双面排版产生的占位空白页（仅供电子版阅读使用）
+\let\cleardoublepage\clearpage
+
+% 修复段落间距和浮动体间距
+\setlength{\intextsep}{12pt plus 2pt minus 2pt} % 浮动体插入正文中间时与上下正文的间距
+
+% additional packages for figures and subfigures
+\usepackage{adjustbox}
+\usepackage{subcaption}
+
+% define consistent colors for architecture figures
+\definecolor{bertblue}{RGB}{37,88,177}
+\definecolor{resnetgreen}{RGB}{34,139,34}
+\definecolor{attnpurple}{RGB}{123,50,148}
+\definecolor{clsorange}{RGB}{230,115,0}
+
+\begin{document}
+
+\include{chapters/intro}
+\include{chapters/theory}
+\include{chapters/method}
+\include{chapters/experiment}
+\include{chapters/system}
+\include{chapters/conclusion}
+
+\end{document}

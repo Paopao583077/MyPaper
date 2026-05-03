@@ -1,0 +1,23 @@
+# LaTeX 编译中间文件
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl-SAVE-ERROR
+*.bcf
+*.run.xml
+*.blg
+
+# 编辑器临时文件
+*.swp
+*.swo
+*~
+
+# 系统文件
+Thumbs.db
+.DS_Store

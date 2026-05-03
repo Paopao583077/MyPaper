@@ -1,0 +1,269 @@
+\chapter{基于文本引导注意力的多模态模型设计}
+
+\section{任务定义与整体框架}
+
+社交媒体谣言监测任务本质上是一个跨模态二分类问题。给定一个包含文本描述 $T$ 和关联配图 $I$ 的社交媒体帖子，模型的目标是学习一个映射函数 $F(T, I) \to Y$，其中 $Y \in \{0, 1\}$（0 代表非谣言，1 代表谣言）。该任务的核心挑战在于：（1）如何从碎片化的社交媒体文本中提取有效的深层语义表征；（2）如何从低信噪比的配图中提取细粒度的视觉鉴别特征；（3）如何建立文本语义与视觉特征之间的跨模态关联，使得两者协同工作而非简单叠加。
+
+本文提出的模型采用"双塔式"特征提取结合"文本引导注意力"融合的架构。整体框架如图~\ref{fig:model_arch} 所示，主要包含三个部分：
+
+\begin{enumerate}
+    \item \textbf{多模态特征提取层（左侧、右侧双塔）}：分别利用 BERT 和 ResNet-50 提取文本的全局语义向量和图像的空间特征张量。这两个编码器工作在相互独立的表示空间中，各自由预训练权重初始化，并根据下游任务进行适配性微调。
+    \item \textbf{文本引导的视觉注意力层（中部）}：利用文本的高层语义作为查询（Query）去"检索"图像特征序列中的关键区域，通过加性注意力计算并聚合空间权重，实现跨模态信息的深度对齐与融合。
+    \item \textbf{分类决策层（底部）}：将文本原始特征与注意力引导后的视觉特征进行级联，通过多层感知机（MLP）将融合向量映射到二分类标签空间，输出预测概率分布。
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        /tikz/.cd,
+        inlet/.store in=\inlet,
+        inlet=0.8cm,
+        /tikz/.cd,
+        node distance=0.55cm and 5.6cm,
+        every node/.style={font=\footnotesize\sffamily},
+        block/.style={draw=gray!80, thick, rounded corners=3pt, align=center, minimum height=0.85cm, inner sep=6pt, fill=white, text width=3.1cm},
+        data/.style={block, fill=gray!5},
+        bert/.style={block, fill=blue!8, draw=blue!40},
+        resnet/.style={block, fill=green!8, draw=green!40},
+        attn/.style={block, fill=purple!8, draw=purple!40, text width=3.6cm},
+        cls/.style={block, fill=orange!8, draw=orange!40, text width=3.6cm},
+        tensor/.style={block, fill=gray!3, text width=3.2cm},
+        arrow/.style={-{Stealth[length=3.2pt,width=4pt]}, thick, draw=gray!80, rounded corners=2pt, shorten <=2pt, shorten >=3.5pt},
+        arrow_in/.style={arrow, shorten >=7pt},
+        label_node/.style={font=\scriptsize\itshape, text=gray!70}
+    ]
+        % --- Two-stream encoders (top -> down) ---
+        \node[data] (txt_in) {文本输入 $T$};
+        \node[data, below=of txt_in] (tok) {分词与编码\\(Tokenizer)};
+        \node[bert, below=of tok] (bert) {\textbf{BERT-Base-Chinese}\\文本编码器};
+        \node[tensor, below=of bert] (et) {文本向量\\$e_t \in \mathbb{R}^{768}$};
+
+        \node[data, right=of txt_in] (img_in) {图像输入 $I$};
+        \node[data, below=of img_in] (img_tf) {缩放与归一化\\(Resize/Normalize)};
+        \node[resnet, below=of img_tf] (resnet) {\textbf{ResNet-50}\\图像编码器};
+        \node[tensor, below=of resnet] (fv) {空间特征图\\$F_v \in \mathbb{R}^{2048\times 7\times 7}$};
+        \node[tensor, below=0.35cm of fv] (V) {展平后序列\\$V \in \mathbb{R}^{49\times 2048}$};
+
+        % --- Cross-modal fusion (centered) ---
+        \node[attn, below=1.05cm of et, xshift=2.8cm] (tga) {文本引导注意力\\(Text-Guided Attention, $d=256$)};
+        \node[tensor, below=of tga] (ev) {引导后的视觉向量\\$e_v \in \mathbb{R}^{256}$};
+
+        \node[cls, below=0.65cm of ev] (fuse) {特征拼接\\$h=[e_t; e_v] \in \mathbb{R}^{1024}$};
+        \node[cls, below=0.5cm of fuse] (mlp) {分类器 (MLP)\\Softmax 输出 $\hat{y}$};
+
+        \coordinate (tga_in_w)  at ($(tga.west)+(-\inlet,0)$);
+        \coordinate (tga_in_e)  at ($(tga.east)+(\inlet,0)$);
+        \coordinate (fuse_in_w) at ($(fuse.west)+(-\inlet,0)$);
+
+        \begin{scope}[on background layer]
+            \draw[arrow] (txt_in) -- (tok);
+            \draw[arrow] (tok) -- (bert);
+            \draw[arrow] (bert) -- (et);
+
+            \draw[arrow] (img_in) -- (img_tf);
+            \draw[arrow] (img_tf) -- (resnet);
+            \draw[arrow] (resnet) -- (fv);
+            \draw[arrow] (fv) -- (V);
+
+            \draw[arrow_in] (et.south) to[out=-90, in=180] node[pos=0.5, below, label_node] {Query $Q$} (tga.west);
+            \draw[arrow_in] (V.south west) -- ++(0,-0.25) |- (tga_in_e) node[pos=0.25, below, label_node] {Key/Value} -- (tga.east);
+
+            \draw[arrow] (tga) -- (ev);
+            \draw[arrow] (ev) -- (fuse);
+            \draw[arrow] (fuse) -- (mlp);
+
+            \draw[arrow_in] (et.south west) -- ++(0,-0.25) |- (fuse_in_w) node[pos=0.25, left, label_node] {保留 $e_t$} -- (fuse.west);
+        \end{scope}
+    \end{tikzpicture}
+    \caption{多模态谣言检测模型总体结构（自上而下流程）}
+    \label{fig:model_arch}
+\end{figure}
+
+从图~\ref{fig:model_arch}中可以看出，数据流在模型中经历了两条并行的编码管道与一次汇聚式融合。文本流自上而下经过分词器（Tokenizer）、BERT 编码器，凝练为 768 维的全局语义向量；图像流自上而下经过尺寸标准化（Resize/Normalize）、ResNet-50 编码器，输出 $7\times7\times2048$ 的空间特征图并展平为 49 个视觉区域。两条管道在文本引导注意力模块交汇——文本向量作为"钥匙"（Query）去检索图像中的关键视觉证据，注意力加权后的视觉向量与原始文本向量拼接形成完整的融合表征，最终送入分类器产生预测结果。
+
+\section{特征提取层设计}
+
+\subsection{文本分支：基于 BERT 的语义编码}
+
+模型文本分支采用预训练的 BERT-Base-Chinese\cite{devlin2019bert}。输入的推文经过 WordPiece 分词后，转换为 token 序列 $X = [x_{\text{CLS}}, x_1, ..., x_n, x_{\text{SEP}}]$。经过 BERT 内部 12 层 Transformer 编码器的计算，我们提取首位标记 [CLS] 对应的隐藏状态作为整条推文的全局语义特征表示：
+\begin{equation}
+    e_t = \text{BERT}(X) \in \mathbb{R}^{768}
+\end{equation}
+其中 $e_t$ 是一个 768 维的稠密向量，聚合了整条推文的上下文语义信息，直接作为文本分支的输出参与后续的跨模态融合。
+
+选择 [CLS] 标记作为文本特征表示而非对序列中所有 token 的输出做平均池化，是因为 BERT 在预训练阶段已针对 [CLS] 标记的输出向量进行了专门的下一句预测（NSP）训练，使其天然具备聚合序列全局语义的能力。在自注意力机制的计算过程中，[CLS] 能够从序列中的每一个位置收集信息，是序列的"全局摘要"。
+
+为适配谣言检测这一下游任务，本文采用选择性微调（Selective Fine-tuning）策略。具体而言：将 BERT 全部 12 层 Transformer 编码器的参数冻结（即 `requires\_grad = False`），仅保留第 12 层编码器（`encoder.layer[-1]`）和 Pooler 层为可训练状态。这一策略的动机在于：BERT 底层（1--11 层）学习的通用中文词汇和语法知识对谣言检测任务同样适用，无需在大规模微调中重新学习；而第 12 层编码更加面向高层语义的模式，对其进行微调可使得特征空间向谣言检测任务的方向偏移。通过冻结底层、微调顶层的设计，既降低了训练过程中的显存占用，又在参数量极为有限（整体可训练参数约 770 万，仅占 BERT 总参数量的约 7\%）的条件下维持了语义特征的稳定性。
+
+\subsection{图像分支：基于 ResNet-50 的空间特征映射}
+
+图像分支采用 ResNet-50 作为视觉专家。为了保留图像的局部空间信息（Spatial Information），我们移除了 ResNet 原始的全局平均池化层和分类层。这一设计的核心考量是：在谣言检测场景中，配图的局部细节（如被篡改的区域、拼接的痕迹、不自然的纹理等）往往携带关键的鉴别信息，全局平均池化会将 $7\times7\times2048$ 的细粒度空间特征压缩为 2048 维的全局向量，不可避免地丢失了空间位置信息。
+
+对于输入的 224x224 像素图像，模型输出其最后一个残差块的卷积特征图 $F_v \in \mathbb{R}^{C \times H \times W}$，其中 $C=2048$，$H=W=7$。
+
+为了使视觉特征能够与文本序列的维度形式相匹配，以进行后续的跨模态注意力计算，本文对输出的 $7 \times 7 \times 2048$ 空间特征图进行了序列化展平处理（Flattening）。具体地，将三维特征图 $F_v \in \mathbb{R}^{2048 \times 7 \times 7}$ 沿空间维度展平并转置，转化为一组长度为 $L=49$（即 $7 \times 7$ 个图像子区域）、维度为 $2048$ 的视觉特征序列：
+\begin{equation}
+    V = \{v_1, v_2, ..., v_{49}\}, \quad v_i \in \mathbb{R}^{2048}
+\end{equation}
+这一操作使得图像被划分为 49 个带有丰富语义信息的"视觉单词"（Visual Words），每个视觉单词对应原图中一个 $32 \times 32$ 像素的感受野区域。这种序列化的表示形式继承了自注意力机制中将输入拆分为 token 序列的设计哲学，从而使得视觉特征能够像文本 token 一样通过注意力机制与文本语义进行细粒度的交互。
+
+\section{融合模块：文本引导的视觉注意力}
+
+针对社交媒体中常见的"图文关联不明确"或"局部伪造"问题，本文设计了文本引导的视觉注意力模块（Text-Guided Attention），其核心逻辑是：\textbf{并非图像中的所有区域对识别谣言都有同等贡献，只有与文本语义最相关（或最冲突）的区域才应被重点关注。}
+
+\subsection{机制原理：查询与注意力分配}
+
+我们将文本特征向量 $e_t$ 作为查询向量（Query），将图像空间特征序列 $V$ 作为键（Key）和值（Value）的来源。具体的计算流程如图~\ref{fig:attention_detail} 所示，其注意力权重的计算过程如下：
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        /tikz/.cd,
+        inlet/.store in=\inlet,
+        inlet=0.8cm,
+        /tikz/.cd,
+        node distance=0.7cm and 5.6cm,
+        every node/.style={font=\footnotesize\sffamily},
+        block/.style={draw=gray!80, thick, rounded corners=3pt, align=center, minimum height=0.85cm, inner sep=6pt, fill=white, text width=3.6cm},
+        input/.style={block, fill=blue!5},
+        proj/.style={block, fill=orange!6, draw=orange!45},
+        op/.style={block, fill=gray!6},
+        tensor/.style={block, fill=purple!6, draw=purple!40},
+        arrow/.style={-{Stealth[length=3.2pt,width=4pt]}, thick, draw=gray!80, rounded corners=2pt, shorten <=2pt, shorten >=3.5pt},
+        arrow_in/.style={arrow, shorten >=7pt},
+        label_node/.style={font=\scriptsize\itshape, text=gray!70}
+    ]
+        % Inputs
+        \node[input] (et) {文本特征\\$e_t \in \mathbb{R}^{768}$};
+        \node[input, right=of et] (V) {图像特征序列\\$V \in \mathbb{R}^{49\times 2048}$};
+
+        % Projections
+        \node[proj, below=of et] (qproj) {线性投影\\$Q=W_q e_t$\\$Q\in\mathbb{R}^{256}$};
+        \node[proj, below=of V] (kproj) {线性投影\\$K=W_k V$\\$K\in\mathbb{R}^{49\times 256}$};
+        \node[proj, below=0.45cm of kproj] (vproj) {线性投影\\$V'=W_v V$\\$V'\in\mathbb{R}^{49\times 256}$};
+
+        % Score + softmax (center lane)
+        \node[op, below=1.05cm of qproj, xshift=2.8cm] (score) {分值计算（逐区域）\\$s_i=W_a\,\tanh(Q+K_i)$\\$s\in\mathbb{R}^{49}$};
+        \node[op, below=of score] (softmax) {Softmax 归一化\\$\alpha\in\mathbb{R}^{49}$};
+
+        % Weighted sum
+        \node[tensor, below=of softmax] (ev) {加权求和\\$e_v=\sum_i \alpha_i V'_i$\\$e_v\in\mathbb{R}^{256}$};
+
+        % Inlet points
+        \coordinate (score_in_w) at ($(score.west)+(-\inlet,0)$);
+        \coordinate (score_in_e) at ($(score.east)+(\inlet,0)$);
+        \coordinate (vproj_in_e) at ($(vproj.east)+(\inlet,0)$);
+        \coordinate (ev_in_e)    at ($(ev.east)+(\inlet,0)$);
+
+        \begin{scope}[on background layer]
+            \draw[arrow] (et) -- (qproj);
+            \draw[arrow] (V) -- (kproj);
+            \draw[arrow_in] (V.south east) -- ++(0.9,0) |- (vproj_in_e) -- (vproj.east);
+
+            \draw[arrow_in] (qproj.south) -- ++(0,-0.2) |- (score_in_w) node[pos=0.25, below, label_node] {$Q$} -- (score.west);
+            \draw[arrow_in] (kproj.south) -- ++(0,-0.2) |- (score_in_e) node[pos=0.25, below, label_node] {$K$} -- (score.east);
+            \draw[arrow] (score) -- (softmax);
+
+            \draw[arrow] (softmax) -- (ev);
+            \draw[arrow_in] (vproj.south) -- ++(0,-0.2) |- (ev_in_e) node[pos=0.25, below, label_node] {$V'$} -- (ev.east);
+        \end{scope}
+    \end{tikzpicture}
+    \caption{文本引导注意力模块的计算流程（自上而下）}
+    \label{fig:attention_detail}
+\end{figure}
+
+算法~\ref{alg:tga} 以伪代码形式完整描述了文本引导注意力机制的前向传播过程。
+
+\begin{algorithm}[H]
+    \centering
+    \caption{文本引导视觉注意力前向传播}
+    \label{alg:tga}
+    \begin{algorithmic}[1]
+        \Require 文本特征 $e_t \in \mathbb{R}^{768}$，视觉特征序列 $V \in \mathbb{R}^{49 \times 2048}$，融合维度 $d=256$
+        \Ensure 引导后视觉向量 $e_v \in \mathbb{R}^{256}$，注意力权重 $\alpha \in \mathbb{R}^{49}$
+        \State $Q \gets W_q e_t$ \Comment{文本 $\to$ Query，维度 $768 \to 256$}
+        \State $K \gets V W_k^\top$ \Comment{视觉 $\to$ Key，维度 $2048 \to 256$}
+        \State $V' \gets V W_v^\top$ \Comment{视觉 $\to$ Value，维度 $2048 \to 256$}
+        \For {$i = 1$ \textbf{to} $49$}
+            \State $s_i \gets W_a \cdot \tanh(Q + K_i) + b_a$ \Comment{加性注意力打分}
+        \EndFor
+        \State $\alpha \gets \text{softmax}(s)$ \Comment{权重归一化，$\sum_i \alpha_i = 1$}
+        \State $e_v \gets \sum_{i=1}^{49} \alpha_i \cdot V'_i$ \Comment{加权聚合视觉特征}
+        \State \Return $e_v, \alpha$
+    \end{algorithmic}
+\end{algorithm}
+
+下面逐步详解注意力的计算机制：
+
+\textbf{1. 特征投影}：首先，分别通过线性变换将文本特征和图像特征投影到统一的 $d$（本文取 $d=256$）维度交互空间。降维映射（768 $\to$ 256、2048 $\to$ 256）的两个核心作用是：（a）统一不同模态特征的维度，使得跨模态的向量加法和点积操作在相同语义尺度下进行；（b）降低计算开销，49 个视觉区域在 256 维空间中进行注意力计算远快于原始 2048 维。同时对图像特征进行独立的值投影（Value Projection），用于后续的加权聚合：
+\begin{equation}
+    Q = W_q e_t, \quad K_i = W_k v_i, \quad V'_i = W_v v_i
+\end{equation}
+其中 $W_q \in \mathbb{R}^{d \times 768}$，$W_k, W_v \in \mathbb{R}^{d \times 2048}$ 为可学习的投影矩阵。
+
+\textbf{2. 相似度计算}：计算文本 Query 与每一个视觉区域 $K_i$ 的匹配程度。本文采用加性注意力（Additive Attention）范式，通过双曲正切激活函数进行非线性交互后，经线性层映射为标量分数：
+\begin{equation}
+    s_i = W_a \cdot \text{tanh}(Q + K_i) + b_a
+\end{equation}
+其中 $W_a \in \mathbb{R}^{1 \times d}$ 将 $d$ 维非线性交互向量压缩为标量注意力分数，$b_a \in \mathbb{R}$ 为偏置项。选择加性注意力而非点积注意力的原因在于：当融合维度 $d=256$ 时，点积注意力分母中的 $\sqrt{256} = 16$ 压缩了梯度尺度，而加性注意力通过 tanh 激活提供更强的非线性拟合能力，更适合跨模态语义匹配这一复杂任务。
+
+\textbf{3. 权重归一化}：通过 Softmax 函数将所有区域的得分归一化为概率分布，使得 $\sum_{i=1}^{L} \alpha_i = 1$，各权重的物理意义为"图像第 $i$ 个区域与文本语义的相关性概率"：
+\begin{equation}
+    \alpha_i = \frac{\exp(s_i)}{\sum_{j=1}^{L} \exp(s_j)}
+\end{equation}
+
+\textbf{4. 特征加权聚合}：根据注意力权重对值投影后的视觉特征进行加权求和，得到文本引导后的视觉特征向量 $e_v \in \mathbb{R}^{d}$：
+\begin{equation}
+    e_v = \sum_{i=1}^{L} \alpha_i V'_i
+\end{equation}
+
+通过这种机制，模型能够自动过滤掉图像中无关的背景噪声，强制模型学习文本语义与视觉线索之间的深层对齐关系。注意力权重 $\alpha$ 的分布本身即为可解释性的来源——权重较高的空间区域即为模型进行谣言判定的"证据区域"，可被可视化为注意力热力图供人工审查。
+
+\section{分类决策层与训练目标}
+
+在获取了文本特征 $e_t \in \mathbb{R}^{768}$ 和文本引导的视觉特征 $e_v \in \mathbb{R}^{256}$ 后，我们将两者进行级联（Concatenation），得到融合特征向量：
+\begin{equation}
+    h_{fuse} = [e_t; e_v] \in \mathbb{R}^{1024}
+\end{equation}
+随后，$h_{fuse}$ 被送入由两层全连接网络构成的分类器。第一层将 1024 维特征映射至 128 维，并通过 ReLU 激活函数引入非线性变换；第二层将 128 维特征映射至类别数（$C=2$），输出最终的分类 logits（$z = [z_0, z_1]$）。
+
+给定真实标签 $y \in \{0, 1\}$ 和模型预测 logits $z$，训练的优化目标是最小化交叉熵损失函数（Cross-Entropy Loss）：
+
+\begin{equation}
+    \mathcal{L}_{\text{CE}} = -\log \frac{\exp(z_y)}{\sum_{c=0}^{1} \exp(z_c)} = -z_y + \log\left(\sum_{c=0}^{1} \exp(z_c)\right)
+\end{equation}
+
+在推理阶段，通过 Softmax 函数将 logits 转换为类别概率分布：
+\begin{equation}
+    P(Y = c \mid T, I) = \frac{\exp(z_c)}{\sum_{k=0}^{1} \exp(z_k)}, \quad c \in \{0, 1\}
+\end{equation}
+
+取概率最大的类别作为最终判别结果：
+\begin{equation}
+    \hat{y} = \arg\max_{c \in \{0, 1\}} P(Y = c \mid T, I)
+\end{equation}
+
+在训练优化方面，本文采用 AdamW 优化器进行参数更新。AdamW 在 Adam 的自适应学习率基础上将权重衰减（Weight Decay）项从梯度更新中解耦，其单步参数更新规则为：
+
+\begin{equation}
+    \theta_{t+1} = \theta_t - \frac{\eta}{\sqrt{\hat{v}_t} + \epsilon} \left( \hat{m}_t + \lambda \theta_t \right)
+\end{equation}
+
+其中 $\eta$ 为学习率，$\hat{m}_t$ 和 $\hat{v}_t$ 分别为偏差校正后的一阶矩和二阶矩滑动平均估计，$\epsilon = 10^{-8}$ 为防止除零的小常数，$\lambda$ 为权重衰减系数（本文取 0.01）。通过将 $\lambda \theta_t$ 从梯度自适应项中分离，AdamW 比原始 Adam 提供了更强的正则化效果，有助于在有限数据集上抑制过拟合。
+
+\section{选择性微调策略的理论与实践}
+
+本文对所有涉及 BERT 编码器的模型（包括 Text-Only、Concat 和 Attention 三个变体）统一采用了选择性微调（Selective Fine-tuning）策略。具体配置为：冻结 BERT 全部 12 层 Transformer 编码器的参数后，仅将第 12 层编码器（即 `encoder.layer[-1]`）和 Pooler 层的参数设为可训练状态。ResNet-50 的图像编码器部分全部保持冻结，使用预训练权重进行特征提取而不做任何更新。
+
+这一策略设计的逻辑链路如下：
+
+\begin{enumerate}
+    \item \textbf{预训练知识的保留}：BERT 在大规模中文语料（维基百科、新闻、百科问答等）上进行预训练时所习得的底层语言知识——包括词法结构、句法依存、实体识别等——对任何中文 NLP 任务都具有普适性。冻结底层（1--11 层）可以避免这些通用知识在微调过程中被遗忘（Catastrophic Forgetting）。
+    \item \textbf{任务适配的高效性}：BERT 的顶层（11--12 层）编码的是更加面向全局语义的高层表征，这些表征在不同的下游任务间差异较大。通过仅解冻最后一层，模型能够以较少的可训练参数（约 770 万，仅占 BERT 总参数量 1.1 亿的约 7\%）实现向谣言检测任务的有效适配。
+    \item \textbf{过拟合风险的缓解}：在训练数据仅 7,531 条的条件下，全量微调 1.1 亿参数极易导致模型在训练集上过度拟合而在测试集上泛化能力显著下降。选择性微调大幅缩减了有效可训练参数的数量，等效于施加了一个强烈的隐式正则化约束。
+    \item \textbf{跨模型公平对比的保证}：通过在 Text-Only BERT、BERT+ResNet (Concat) 和 Attention 三种涉及 BERT 的模型中统一采用相同的冻结策略，确保了对比实验中性能差异仅来源于特征融合策略的不同，而非微调深度的差异。
+\end{enumerate}
+
+\section{本章小结}
+
+本章详细描述了本文提出的基于多模态深度学习的谣言监测模型。首先从任务定义出发，阐明了跨模态二分类问题的形式化描述。随后按照数据流的方向，依次介绍了文本分支的 BERT 语义编码、图像分支的 ResNet-50 空间特征映射，以及核心创新——文本引导视觉注意力机制的完整数学推导与伪代码实现。此外，对分类决策层的交叉熵损失函数、AdamW 优化器参数更新规则以及选择性微调策略的理论依据进行了详细阐述。通过结合 BERT 的强语义建模能力和 ResNet 的视觉特征提取能力，并引入创新的"文本引导视觉注意力机制"，本文模型解决了跨模态特征对齐的难题。下一章将通过系统的实验设计验证该模型在真实数据集上的性能表现。

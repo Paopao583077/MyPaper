@@ -1,0 +1,75 @@
+<mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" background="#ffffff" math="0" shadow="0">
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+    <!-- Title -->
+    <mxCell id="title" value="Model Architecture / 模型架构" style="rounded=0;whiteSpace=wrap;html=1;fontSize=18;fontStyle=1;fontFamily=Arial;strokeColor=#ffffff;fillColor=#ffffff;align=center;" vertex="1" parent="1">
+      <mxGeometry x="320" y="20" width="520" height="36" as="geometry"/>
+    </mxCell>
+    <!-- Inputs -->
+    <mxCell id="text_in" value="输入文本\n(News Text)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#333333;fontStyle=1;fontSize=13;fontFamily=Arial;strokeWidth=1.5;" vertex="1" parent="1">
+      <mxGeometry x="60" y="120" width="140" height="64" as="geometry"/>
+    </mxCell>
+    <mxCell id="img_in" value="输入图片\n(Attached Image)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#333333;fontStyle=1;fontSize=13;fontFamily=Arial;strokeWidth=1.5;" vertex="1" parent="1">
+      <mxGeometry x="60" y="220" width="140" height="64" as="geometry"/>
+    </mxCell>
+    <!-- Feature Extractors -->
+    <mxCell id="bert" value="BERT\n文本特征提取器" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2B77B5;strokeColor=#1f5f8f;fontStyle=1;fontSize=13;fontFamily=Arial;fontColor=#ffffff;strokeWidth=1.8;" vertex="1" parent="1">
+      <mxGeometry x="240" y="110" width="160" height="72" as="geometry"/>
+    </mxCell>
+    <mxCell id="resnet" value="ResNet-50\n视觉特征提取器" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2E9F64;strokeColor=#1f6f48;fontStyle=1;fontSize=13;fontFamily=Arial;fontColor=#ffffff;strokeWidth=1.8;" vertex="1" parent="1">
+      <mxGeometry x="240" y="220" width="160" height="72" as="geometry"/>
+    </mxCell>
+    <!-- Extracted Features -->
+    <mxCell id="text_feat" value="全局文本语义\n(Global Context)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF2E6;strokeColor=#D79B00;fontSize=12;fontFamily=Arial;strokeWidth=1.5;" vertex="1" parent="1">
+      <mxGeometry x="440" y="120" width="160" height="48" as="geometry"/>
+    </mxCell>
+    <mxCell id="img_feat" value="局部视觉特征\n(49 区域特征块)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF2E6;strokeColor=#D79B00;fontSize=12;fontFamily=Arial;strokeWidth=1.5;" vertex="1" parent="1">
+      <mxGeometry x="440" y="220" width="160" height="48" as="geometry"/>
+    </mxCell>
+    <!-- Attention / Fusion -->
+    <mxCell id="attention" value="Text-Guided Attention\n(文本引导跨模态注意力)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#8C4FA1;strokeColor=#6b3280;fontStyle=1;fontSize=13;fontFamily=Arial;fontColor=#ffffff;strokeWidth=2;" vertex="1" parent="1">
+      <mxGeometry x="640" y="150" width="200" height="120" as="geometry"/>
+    </mxCell>
+    <!-- Classifier and Output -->
+    <mxCell id="classifier" value="全连接分类层\n(MLP + Softmax)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D79B00;strokeColor=#a06f00;fontStyle=1;fontSize=13;fontFamily=Arial;fontColor=#ffffff;strokeWidth=1.8;" vertex="1" parent="1">
+      <mxGeometry x="880" y="180" width="140" height="72" as="geometry"/>
+    </mxCell>
+    <mxCell id="output" value="预测结果\n(谣言 / 非谣言)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8CECC;strokeColor=#b85450;fontStyle=1;fontSize=13;fontFamily=Arial;strokeWidth=1.8;" vertex="1" parent="1">
+      <mxGeometry x="1060" y="190" width="140" height="64" as="geometry"/>
+    </mxCell>
+    <!-- Edges -->
+    <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;html=1;entryX=0;entryY=0.5;strokeWidth=2;strokeColor=#333333;endArrow=block;" edge="1" parent="1" source="text_in" target="bert"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;html=1;entryX=0;entryY=0.5;strokeWidth=2;strokeColor=#333333;endArrow=block;" edge="1" parent="1" source="img_in" target="resnet"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;html=1;entryX=0;entryY=0.5;strokeWidth=2;strokeColor=#333333;endArrow=block;" edge="1" parent="1" source="bert" target="text_feat"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;html=1;entryX=0;entryY=0.5;strokeWidth=2;strokeColor=#333333;endArrow=block;" edge="1" parent="1" source="resnet" target="img_feat"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;html=1;entryX=0;entryY=0.25;strokeWidth=2;strokeColor=#333333;endArrow=block;" edge="1" parent="1" source="text_feat" target="attention">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points"><mxPoint x="610" y="150"/><mxPoint x="640" y="210"/></Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;html=1;entryX=0;entryY=0.75;strokeWidth=2;strokeColor=#333333;endArrow=block;" edge="1" parent="1" source="img_feat" target="attention">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points"><mxPoint x="610" y="260"/><mxPoint x="640" y="220"/></Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;html=1;entryX=0;entryY=0.5;strokeWidth=2;strokeColor=#333333;endArrow=block;" edge="1" parent="1" source="attention" target="classifier"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;html=1;entryX=0;entryY=0.5;strokeWidth=2;strokeColor=#333333;endArrow=block;" edge="1" parent="1" source="classifier" target="output"><mxGeometry relative="1" as="geometry"/></mxCell>
+    <!-- Legend -->
+    <mxCell id="legend_box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#DDDDDD;strokeWidth=1;" vertex="1" parent="1">
+      <mxGeometry x="60" y="340" width="320" height="120" as="geometry"/>
+    </mxCell>
+    <mxCell id="legend_title" value="Legend 图例" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;fontStyle=1;fontFamily=Arial;" vertex="1" parent="1">
+      <mxGeometry x="70" y="348" width="120" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="legend_bert" value="■ BERT: 文本特征" style="rounded=0;whiteSpace=wrap;html=1;fontSize=11;fontFamily=Arial;fontColor=#2B77B5;" vertex="1" parent="1">
+      <mxGeometry x="90" y="370" width="220" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="legend_resnet" value="■ ResNet: 视觉特征" style="rounded=0;whiteSpace=wrap;html=1;fontSize=11;fontFamily=Arial;fontColor=#2E9F64;" vertex="1" parent="1">
+      <mxGeometry x="90" y="392" width="220" height="16" as="geometry"/>
+    </mxCell>
+    <mxCell id="legend_attention" value="■ Attention: 融合模块" style="rounded=0;whiteSpace=wrap;html=1;fontSize=11;fontFamily=Arial;fontColor=#8C4FA1;" vertex="1" parent="1">
+      <mxGeometry x="90" y="414" width="220" height="16" as="geometry"/>
+    </mxCell>
+  </root>
+</mxGraphModel>

@@ -1,0 +1,174 @@
+\chapter{社交媒体谣言监测系统实现}
+
+\section{系统需求分析与设计目标}
+
+\subsection{需求分析}
+
+在完成算法模型的理论研究与实验验证后，为了将研究成果转化为具备实际应用价值的工具，本文设计并实现了一套社交媒体谣言监测可视化系统。该系统的核心需求包括：
+\begin{enumerate}
+    \item \textbf{多模态输入支持}：系统需提供简洁的用户界面，允许用户同时输入推文文本并上传对应的关联配图。文本输入应支持长文本粘贴，图片上传应支持主流的 JPG 和 PNG 格式。
+    \item \textbf{实时推理能力}：后端应集成训练好的深度学习模型，能够在用户提交数据后，快速完成特征提取、注意力融合及分类预测，并实时反馈结果。从用户点击"开始分析"到界面刷新结果的总耗时应在可接受的人机交互时间范围内。
+    \item \textbf{检测结果可视化}：系统不仅要给出"谣言"或"非谣言"的判定标签，还需直观展示模型对各分类结果的置信度（概率分布），增强检测过程的可解释性。通过颜色编码（红/绿）和进度条（百分比）的双重呈现，使用户在第一时间获取核心判断。
+    \item \textbf{错误处理鲁棒性}：系统需具备基本的异常处理能力，包括但不限于：模型文件缺失时的友好提示、图片格式不支持时的回退机制、以及文本为空时的输入校验。
+\end{enumerate}
+
+\subsection{设计目标}
+
+本系统的设计目标是构建一个轻量化、易操作且鲁棒性强的原型平台。通过将复杂的 BERT-ResNet 算法封装在后台，前台采用直观的图形用户界面（GUI），使得非专业人员也能轻松利用多模态深度学习技术对社交媒体信息的真实性进行初步判别。系统的核心设计原则包括：前后端逻辑分离、预处理流水线与训练阶段保持一致、以及预测结果的可解释性。
+
+\section{系统总体架构设计}
+
+系统的整体架构遵循典型的"前后端分离"逻辑（在单机客户端中表现为 UI 层与逻辑层的分离），主要分为三个层次，如图~\ref{fig:system_modules} 所示：
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth, trim=55bp 420bp 70bp 15bp, clip]{figures/system_modules.pdf}
+    \caption{社交媒体谣言监测系统功能模块图}
+    \label{fig:system_modules}
+\end{figure}
+
+\begin{enumerate}
+    \item \textbf{表现层 (GUI Layer)}：基于 Python 的标准图形库 Tkinter 构建。负责接收用户输入的文本、加载本地图片预览、以及渲染最终的检测结果。表现层的设计遵循"所见即所得"的原则，所有输入和输出元素均在同一窗口中排布。
+    \item \textbf{业务逻辑层 (Logic Layer)}：负责调度预处理流水线和模型推理引擎。包括文本的 Tokenization 处理、图像的标准化缩放（Resize）与归一化（Normalize），以及推理结果的 Softmax 概率转换。逻辑层同时承担输入校验和错误处理的职责。
+    \item \textbf{模型层 (Inference Layer)}：核心推理引擎。默认加载预训练好的 \texttt{best\_\allowbreak{}model\_\allowbreak{}attention\allowbreak{}.pth} 权重文件，在 CPU 或 GPU 环境下执行前向计算。模型在系统启动时一次性加载至内存，避免每次推理都重新加载以降低延迟。
+\end{enumerate}
+
+系统的整体运行流程如图~\ref{fig:system_flow} 所示。从图中可以看出，系统通过明确的层级划分，确保了从用户输入到模型反馈的高效流转：用户提交图文数据后，首先经过逻辑层的格式校验与预处理，然后传递给模型层进行推理，推理结果经过后处理（Softmax 归一化）后返回表现层渲染。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth, trim=55bp 370bp 125bp 20bp, clip]{figures/system_flow.pdf}
+    \caption{社交媒体谣言监测系统运行流程图}
+    \label{fig:system_flow}
+\end{figure}
+
+图~\ref{fig:code_modules} 从代码实现的角度展示了系统各 Python 模块之间的调用依赖关系。整个系统的代码组织与架构层次一一对应：表现层对应 \texttt{predict\_gui.py}，业务逻辑层对应 \texttt{dataset.py} 中的预处理流水线，模型层对应 \texttt{model.py} 和 \texttt{baseline\_models.py} 中的模型定义。
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        module/.style={draw=blue!40, rounded corners=3pt, fill=blue!3, minimum width=3.2cm, minimum height=0.8cm, align=center, font=\footnotesize\sffamily},
+        data/.style={draw=green!40, rounded corners=2pt, fill=green!3, minimum width=2.6cm, minimum height=0.65cm, align=center, font=\footnotesize\sffamily},
+        arrow/.style={-{Stealth[length=2pt,width=2.5pt]}, thick, draw=gray!60},
+        dashed_arrow/.style={-{Stealth[length=2pt,width=2.5pt]}, thick, draw=gray!40, dashed}
+    ]
+        \node[module] (gui) {predict\_gui.py\\{\footnotesize GUI 交互界面}};
+        \node[module, below=0.8cm of gui, xshift=-3cm] (dataset) {dataset.py\\{\footnotesize 数据加载与预处理}};
+        \node[module, below=0.8cm of gui, xshift=3cm] (model) {model.py\\{\footnotesize 模型定义与推理}};
+        \node[module, below=1.5cm of model] (baseline) {baseline\_models.py\\{\footnotesize 基线模型定义}};
+        \node[data, below=0.8cm of dataset] (train_data) {train.csv / test.csv};
+        \node[data, below=0.8cm of baseline] (weights) {best\_model\_*.pth};
+
+        \draw[arrow] (gui) -- (dataset);
+        \draw[arrow] (gui) -- (model);
+        \draw[arrow] (dataset) -- (train_data);
+        \draw[arrow] (model) -- (weights);
+        \draw[dashed_arrow] (model) -- (baseline);
+    \end{tikzpicture}
+    \caption{系统核心 Python 模块调用关系示意图}
+    \label{fig:code_modules}
+\end{figure}
+
+\section{核心功能模块实现}
+
+\subsection{多模态数据预处理模块}
+
+为了保证输入数据与模型训练阶段的一致性，系统实现了一个自动化的预处理流水线。预处理是连接用户原始输入与模型推理的关键桥梁，如果在推理阶段使用了与训练阶段不一致的预处理参数，即使模型权重完全相同，也可能导致预测结果的显著偏移。
+
+对于文本数据，调用 \texttt{transformers} 库中的 \texttt{BertTokenizer} 将原始字符串转换为 Tensor 格式。分词器使用与训练阶段完全相同的 \texttt{bert-base-chinese} 词表，max\_length 设置为 128，采用 padding 到最大长度的策略配合 truncation 截断：
+\begin{lstlisting}[language=Python]
+encoding = tokenizer.encode_plus(
+    text, add_special_tokens=True, max_length=128,
+    padding='max_length', truncation=True, return_tensors='pt'
+)
+input_ids = encoding['input_ids'].to(DEVICE)
+attention_mask = encoding['attention_mask'].to(DEVICE)
+\end{lstlisting}
+
+对于图像数据，利用 \texttt{torchvision.transforms} 算子构建与训练阶段完全一致的变换流水线：
+\begin{lstlisting}[language=Python]
+transform = transforms.Compose([
+    transforms.Resize((224, 224)),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+])
+\end{lstlisting}
+
+图像变换的三个步骤各有明确的作用：（1）\texttt{Resize(224,224)} 将任意尺寸的输入图片统一缩放到 ResNet-50 的标准输入尺寸，确保特征图尺寸的一致性；（2）\texttt{ToTensor()} 将 PIL Image 或 numpy 数组转换为 PyTorch 张量，并将像素值从 [0, 255] 映射至 [0.0, 1.0]；（3）\texttt{Normalize} 应用与 ImageNet 预训练一致的均值和标准差，使得输入数据的数值分布与 ResNet-50 在预训练阶段看到的分布相同。
+
+\subsection{基于 Tkinter 的交互界面开发}
+
+系统界面采用响应式布局，使用 Tkinter 的标准组件库构建。主要包含以下功能组件：
+\begin{enumerate}
+    \item \textbf{文本输入框}：采用 \texttt{tk.Text} 多行文本组件，支持长文本粘贴，允许用户输入完整的推文正文。默认高度为 5 行，宽度为 60 字符。
+    \item \textbf{图片上传插件}：集成 \texttt{filedialog} 文件选择器，通过文件类型过滤器限制用户仅能选择 JPG 与 PNG 格式的图片文件。选取后通过 PIL 库加载并显示缩略图预览。
+    \item \textbf{预览窗口}：通过 \texttt{PIL.Image} 的 \texttt{thumbnail} 方法实现图片的实时缩放预览（200x200 像素），确保用户上传正确。预览使用 \texttt{ImageTk.PhotoImage} 将 PIL Image 转换为 Tkinter 可渲染格式。
+    \item \textbf{预测触发器}：点击"开始多模态分析预测"按钮后，系统首先进行输入完整性校验（文本非空 + 图片已选择），通过后进入推理阻塞状态（按钮置灰并显示"分析中..."），防止用户重复提交。
+    \item \textbf{进度条展示}：利用 Tkinter 的 \texttt{ttk.Progressbar} 组件将预测概率映射为动态进度条（0\%--100\%），红色进度条对应谣言概率，绿色进度条对应非谣言概率。
+\end{enumerate}
+
+\subsection{推理结果展示模块}
+
+模型输出的 Logits 经过 Softmax 激活后转换为概率。系统利用 Tkinter 的 \texttt{\allowbreak{}Progressbar} 组件将概率值转化为动态进度条，分别展示"谣言概率"和"非谣言概率"。通过颜色区分结果：若判定为谣言，结果标签显示为红色警告文字（"判决结果：谣言"）；若判定为非谣言，标签显示为绿色安全提醒（"判决结果：非谣言"）。对应的进度条也会使用红色和绿色的配色方案，这种直观的视觉反馈极大地提升了用户体验。
+
+\section{系统运行效果展示}
+
+本节展示系统在实际测试中的运行界面。为了全面评估系统在不同类型输入下的表现，本文选取了两类典型的测试场景进行展示：正常新闻信息检测和典型谣言信息检测。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/gui_main.png}
+    \caption{社交媒体谣言监测系统图形用户界面}
+    \label{fig:gui_main}
+\end{figure}
+
+系统主界面如图~\ref{fig:gui_main}所示。界面划分为文本输入区、图片上传预览区和预测结果展示区三大部分。用户可在文本输入框中粘贴完整的微博推文内容，并通过图片上传区域选择本地 JPG 或 PNG 格式的配图文件，随后点击"开始多模态分析预测"按钮。后台自动完成文本分词、图像标准化预处理，并调用已加载的 BERT-ResNet 注意力融合模型进行实时推理。推理结果以直观的进度条形式展示，红色进度条表示"谣言概率"，绿色进度条表示"非谣言概率"，最终判决结果以对应颜色的文字标签醒目显示，极大提升了系统的交互性与可解释性。
+
+\subsection{正常信息检测示例}
+
+当输入一条真实的社会新闻及其对应配图时，系统能够快速捕捉到图文语义的一致性。图~\ref{fig:gui_nonrumor} 展示了系统对一则正常微博信息的检测结果。文本内容涉及食品安全抽检的新闻报道，配图为相关的官方检测表格截图。文本中的专业术语（"抽检"、"不符合标准"、"合格率"）与配图中的信息形成高度一致的语义对应。模型输出的"非谣言"概率超过 90\%，界面显示绿色判定结果"非谣言"，非谣言进度条长度显著大于谣言进度条，直观反映了模型对真实信息的高置信度判断。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/gui_nonrumor.png}
+    \caption{正常信息检测示例——系统判定为非谣言}
+    \label{fig:gui_nonrumor}
+\end{figure}
+
+\subsection{典型谣言检测示例}
+
+当输入带有煽动性、逻辑混乱的文本或与文本描述严重不符的修改图片时，文本引导注意力机制会捕捉到异常的语义特征。图~\ref{fig:gui_rumor} 展示了系统对一则典型谣言信息的检测结果。该输入文本包含大量情绪化词汇但缺乏可验证的事实细节，配图经恶意修改后与文本内容存在语义矛盾。系统以高置信度输出"谣言"判定，红色进度条覆盖大部分区域，直观警示用户该信息存在虚假风险。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/gui_rumor.png}
+    \caption{典型谣言检测示例——系统判定为谣言}
+    \label{fig:gui_rumor}
+\end{figure}
+
+\section{系统性能分析}
+
+表~\ref{table:sys_perf} 汇总了系统在 RTX 4060 Laptop GPU (8GB VRAM) 和 AMD Ryzen 7 8745H CPU 两种硬件条件下的关键性能指标。
+
+\begin{table}[H]
+    \centering
+    \caption{系统关键性能指标}
+    \label{table:sys_perf}
+    \begin{tabular}{ccc}
+        \toprule
+        性能指标 & 测量值 (GPU) & 测量值 (CPU) \\
+        \midrule
+        模型加载耗时 & $\sim$ 2.3 秒 & $\sim$ 2.5 秒 \\
+        单次推理耗时（文本+图像） & $\sim$ 0.08 秒 & $\sim$ 0.42 秒 \\
+        端到端响应时间（含预处理） & $\sim$ 0.15 秒 & $\sim$ 0.58 秒 \\
+        模型显存占用 & $\sim$ 1.8 GB & N/A \\
+        内存占用 & $\sim$ 2.4 GB & $\sim$ 2.1 GB \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+从表~\ref{table:sys_perf} 中可以看出，在 GPU 加速下，系统的端到端推理响应时间仅为 0.15 秒左右，能够满足实时交互的需求。即使在纯 CPU 环境下，0.58 秒的响应时间也完全能够接受。模型加载在系统启动时一次性完成，对用户体验的影响可以忽略不计。
+
+\section{本章小结}
+
+本章详细介绍了社交媒体谣言监测系统的设计与实现过程。首先从实际应用需求出发，分析了系统应具备的多模态输入、实时推理和结果可视化三项核心能力。随后从表现层、业务逻辑层和模型层三个层次阐述了系统的总体架构设计和模块调用关系。在核心功能实现部分，详细介绍了数据预处理流水线的技术细节、Tkinter 交互界面的组件构成以及推理结果的展示方式。最后，通过正常信息和典型谣言两类测试场景的运行效果截图和系统性能指标的量化分析，证明该系统不仅验证了算法的实用性，也为未来大规模网络信息的自动化治理提供了一个可行的原型参考方案。

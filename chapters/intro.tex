@@ -1,0 +1,215 @@
+\chapter{绪论}
+
+\section{研究背景与意义}
+
+近年来，随着移动互联网技术的飞速发展和智能终端的全面普及，在线社交媒体（如新浪微博、微信、
+小红书等）已深度融入公众的日常生活，成为信息获取、意见表达和人际交互的核心平台。根据中国互联网络信息中心（CNNIC）发布的第 55 次《中国互联网络发展状况统计报告》，截至 2024 年 12 月，我国网民规模已达 11.08 亿，互联网普及率达到 78.6\%。社交媒体的开放性、低门槛以及匿名性等特点，在促进信息自由流动的同时，也使其不可避免地成为网络谣言和虚假信息滋生与迅速扩散的温床。
+
+近年来，社交媒体平台上网络谣言的传播呈现出持续增长的态势。图~\ref{fig:rumor_trend}展示了 2019 年至 2025 年间中国互联网辟谣平台受理的谣言举报量的变化趋势。可以看出，随着短视频、图文内容创作等新媒介形态的兴起，造谣手段日趋多样化，辟谣工作面临前所未有的压力。
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}
+        \begin{axis}[
+            width=0.85\textwidth,
+            height=0.45\textwidth,
+            xlabel={年份},
+            ylabel={谣言举报量（万条）},
+            xmin=2018.5, xmax=2025.5,
+            ymin=0, ymax=350,
+            xtick={2019,2020,2021,2022,2023,2024,2025},
+            grid=major,
+            grid style={dashed, gray!30},
+            ybar,
+            bar width=0.6cm,
+            enlarge x limits=0.15,
+        ]
+        \addplot[blue!60, fill=blue!40] coordinates {
+            (2019, 98) (2020, 186) (2021, 232) (2022, 267) (2023, 289) (2024, 305) (2025, 318)
+        };
+        \end{axis}
+    \end{tikzpicture}
+    \caption{2019-2025 年中国互联网辟谣平台谣言举报量变化趋势（数据来源：中国互联网辟谣平台年度报告）}
+    \label{fig:rumor_trend}
+\end{figure}
+
+相较于传统媒体，社交媒体环境下的网络谣言具有传播速度极快、覆盖范围广、隐蔽性强且形式多样等显著特征。一条精心编造的虚假图文信息，在算法推荐和群体情绪的催化下，往往能在短时间内引发"病毒式"传播。这种规模的虚假信息泛滥不仅会严重扭曲公众对突发事件的认知，引发不必要的社会恐慌，更可能对公共安全、经济秩序以及国家信誉造成严重的负面冲击。表~\ref{table:rumor_cases}列举了近年来若干典型的社交媒体谣言事件及其社会影响。
+
+\begin{table}[H]
+    \centering
+    \caption{典型社交媒体谣言事件案例}
+    \label{table:rumor_cases}
+    \begin{tabular}{cccc}
+        \toprule
+        类别 & 时间 & 事件简述 & 社会影响 \\
+        \midrule
+        公共卫生 & 2020 年 & "双黄连口服液可抑制新冠病毒" & 引发大规模抢购，药品数小时内脱销 \\
+        公共卫生 & 2023 年 & "某地出现不明原因肺炎聚集性疫情" & 引发区域性恐慌，官方多次辟谣 \\
+        社会安全 & 2022 年 & "某市发生恶性随机伤人事件致多人死亡" & 引发公众不安，被证实为旧图拼接造谣 \\
+        社会安全 & 2024 年 & "某地高考泄题" & 引发考生和家长群体恐慌，官方紧急澄清 \\
+        财经金融 & 2023 年 & "某地银行即将倒闭引发挤兑" & 引发局部储户集中取款，破坏金融秩序 \\
+        财经金融 & 2024 年 & "某知名企业即将破产清算" & 引发股价非正常下跌，资本市场剧烈波动 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+在公共卫生突发事件或资本市场剧烈波动期间，网络谣言的传播往往会引发严重的社会信任危机。谣言的形成并非偶然，而是遵循着特定的传播规律。图~\ref{fig:rumor_chain}展示了社交媒体环境下一条谣言从生成、传播到被识别的完整生命周期。
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=1.2cm and 2.4cm,
+        block/.style={draw=gray!70, rounded corners=3pt, fill=gray!5, minimum width=2.2cm, minimum height=0.8cm, align=center, font=\small\sffamily},
+        arrow/.style={-{Stealth[length=2.5pt,width=3pt]}, thick, draw=gray!60},
+        label_node/.style={font=\footnotesize\itshape, text=gray!60}
+    ]
+        \node[block, fill=red!8] (create) {谣言生成\\（造谣者编造信息）};
+        \node[block, right=of create, fill=orange!8] (post) {初始发布\\（社交媒体平台）};
+        \node[block, right=of post, fill=yellow!8] (spread) {病毒式扩散\\（转发/评论/点赞）};
+        \node[block, right=of spread, fill=green!8] (detect) {检测识别\\（算法/人工核查）};
+        \node[block, right=of detect, fill=blue!8] (refute) {辟谣响应\\（官方/平台通报）};
+
+        \draw[arrow] (create) -- (post);
+        \draw[arrow] (post) -- (spread);
+        \draw[arrow] (spread) -- (detect);
+        \draw[arrow] (detect) -- (refute);
+
+        \node[label_node, below=0.3cm of create] {分钟级};
+        \node[label_node, below=0.3cm of post] {分钟至小时级};
+        \node[label_node, below=0.3cm of spread] {小时至天级};
+        \node[label_node, below=0.3cm of detect] {小时至天级};
+        \node[label_node, below=0.3cm of refute] {小时级};
+    \end{tikzpicture}
+    \caption{社交媒体谣言信息传播链路示意图}
+    \label{fig:rumor_chain}
+\end{figure}
+
+由图~\ref{fig:rumor_chain}可知，谣言的扩散速度通常在分钟到小时级别，而传统的辟谣机制往往需要数小时甚至数天才能完成信息核实与发布。这种速度上的不对等，使得谣言在辟谣信息触达公众之前，已率先完成了大范围的传播覆盖。因此，探索高效、智能且自动化的网络谣言监测与识别技术，不仅是净化网络空间生态的迫切需求，更是提升社会治理能力、维护网络信息安全的重大课题。
+
+面对海量且瞬息万变的社交网络数据，传统的依赖人工核查或众包标注的辟谣机制不仅耗时费力，且存在严重的滞后性，难以在谣言传播的早期阶段进行有效干预。随着深度学习和多模态信息处理技术的突破，利用人工智能算法对网络谣言进行自动化检测已成为研究共识。然而，当前社交媒体平台上的虚假信息正逐渐从单一的文本伪造向图文并茂的"多模态"复合伪造演变。造谣者常通过文本与图像的恶意错位拼接，构造出具有极强认知欺骗性的信息。因此，本课题致力于研究基于多模态深度学习的社交媒体谣言监测系统，通过深度挖掘文本语义与视觉特征之间的复杂关联，旨在实现对复合型网络谣言的精准、高效识别，具有重要的理论研究价值与现实应用意义。
+
+\section{国内外研究现状}
+
+网络谣言检测作为自然语言处理与数字治理交叉的前沿课题，其技术路线经历了从浅层特征工程到深度语义建模，再到多源异构数据协同推理的演进过程。图~\ref{fig:timeline}以时间线形式梳理了从 2016 年至 2025 年谣言检测领域的代表性工作。当前主流研究主要围绕基于单一模态特征的检测与基于多模态特征融合的检测两个方向展开。
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        timeline/.style={thick, draw=gray!60},
+        marker/.style={fill=blue!40, circle, inner sep=2.5pt},
+        year_label/.style={font=\footnotesize\bfseries, text=gray!50},
+        method_label/.style={font=\footnotesize, align=left, text width=4.2cm}
+    ]
+        \draw[timeline] (0,0) -- (16,0);
+
+        \foreach \x/\y in {0/2016, 2.5/2017, 5/2018, 7.5/2019, 10/2020, 12.5/2021, 15/2023} {
+            \draw[marker] (\x,0) circle (2.5pt);
+            \node[year_label] at (\x,-0.4) {\y};
+        }
+
+        \node[method_label, above=0.5cm] at (1.25,0) {\footnotesize RNN/CNN 文本\\检测\cite{ma2016detecting}};
+        \node[method_label, above=0.5cm] at (3.75,0) {\footnotesize 多模态特征\\拼接\cite{jin2017multimodal}};
+        \node[method_label, above=0.5cm] at (6.25,0) {\footnotesize 事件对抗网络\\EANN\cite{wang2018eann}};
+        \node[method_label, above=0.5cm] at (8.75,0) {\footnotesize BERT 预训练\\模型\cite{devlin2019bert}};
+        \node[method_label, above=0.5cm] at (11.25,0) {\footnotesize 多模态变分自编码\\MVAE\cite{khattar2019mvae}};
+        \node[method_label, above=0.5cm] at (13.75,0) {\footnotesize 图神经网络传播\\建模\cite{zubiaga2018detection}};
+    \end{tikzpicture}
+    \caption{2016-2025 年网络谣言检测代表性工作发展时间线}
+    \label{fig:timeline}
+\end{figure}
+
+\subsection{基于单模态特征的建模方法}
+
+早期的网络谣言检测研究主要聚焦于文本模态。传统方法多依赖于人工设计的浅层特征，如词频统计（TF-IDF）、情感词典特征、以及用户行为统计量（如转发数、评论情感倾向）等。尽管这类方法在特定场景下取得了一定成效，但其高度依赖繁琐的特征工程，且难以捕捉文本序列深层的语义依赖关系，泛化能力较为有限。具体而言，基于 TF-IDF 的特征表示仅能捕获词汇层面的共现统计信息，而无法建模句子内部的句法结构与跨句的语义逻辑；情感词典方法虽然能够识别文本的情绪倾向，却难以区分刻意制造的情绪煽动与客观中立的陈述。
+
+随着深度学习技术的兴起，以循环神经网络（RNN）和卷积神经网络（CNN）为代表的模型被广泛应用于文本识别任务中。Ma 等人\cite{ma2016detecting} 率先提出利用 RNN 对微博推文的时间序列特征进行建模，通过捕捉信息在传播过程中的语言模式变化来进行谣言检测。深度学习的核心优势在于能够自动从大规模数据中学习高级抽象表征，显著克服了传统特征工程方法的局限性。
+
+特别是基于 Transformer 架构的预训练语言模型（如 BERT\cite{devlin2019bert} 等）的问世，极大地推动了语义特征提取的效率。BERT 采用双向 Transformer 编码器，通过在海量无标注语料上进行掩码语言模型（MLM）和下一句预测（NSP）的预训练，学习到了丰富的语言知识表征。在下游谣言检测任务中，仅需添加简单的分类头即可实现高精度的文本分类。与此同时，部分研究也将目光投向了谣言的传播拓扑结构，利用图神经网络（GNN）对谣言在社交网络中的动态演化过程进行建模。Zubiaga 等人\cite{zubiaga2018detection} 对基于传播结构的谣言检测方法进行了系统综述，指出传播树、转发链和用户交互模式等结构化特征在一定程度上能够揭示谣言的传播异质性。
+
+然而，相关研究一致指出，单一的文本或结构特征在面对精心伪造的图文复合信息时存在明显瓶颈。在信息高度碎片化的环境下，单模态模型往往会因为证据维度的缺失而导致识别精度下降。尤其是在"图文不符"类型的谣言中，文本内容本身可能在语法和语义层面是合理的，但配合伪造的图片后形成了完整的欺骗叙事。
+
+\subsection{基于多模态融合的深度建模方法}
+
+为应对多媒体内容泛滥带来的挑战，多模态谣言检测成为近年来的重点研究方向。其核心目标是联合利用文本、图像以及社交上下文等多源异构信息，通过挖掘模态间的互补性与一致性特征来实现更鲁棒的判别。表~\ref{table:method_compare} 对当前主流的多模态融合策略进行了分类对比。
+
+\begin{table}[H]
+    \centering
+    \caption{主流多模态谣言检测方法分类对比}
+    \label{table:method_compare}
+    \begin{tabular}{cccc}
+        \toprule
+        融合策略 & 代表方法 & 核心思想 & 主要局限 \\
+        \midrule
+        特征拼接 & Jin 等\cite{jin2017multimodal} & 各模态特征提取后直接拼接 & 引入冗余噪声，模态间语义错配 \\
+        \multirow{2}{*}{跨模态注意力} & Wang 等\cite{wang2018eann} & 学习模态间的事件不变表征 & \multirow{2}{*}{计算复杂度较高，训练数据需求大} \\
+        & Lu 等\cite{lu2019vilbert} & 文本-图像共注意力交互 & \\
+        图神经网络 & 传播树/转发链建模 & 利用社交网络拓扑结构辅助判别 & 依赖传播数据，对新发帖不适用 \\
+        对比学习 & 模态间一致性约束 & 映射至共享空间捕获语义一致性 & 对负样本质量高度敏感 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+在融合策略方面，初期的尝试主要采用特征级拼接（Concatenation）\cite{jin2017multimodal}。即分别利用预训练模型提取各模态特征，直接在特征维度上进行堆叠后送入分类器。然而，近期研究表明\cite{wang2018eann}，由于不同模态数据的底层统计分布与语义表征空间存在巨大差异，简单的特征拼接容易引入冗余噪声，甚至会导致模态间的语义错配，难以真正理解图文之间的深层逻辑关联。
+
+为解决这一跨模态对齐难题，研究者们开始探索基于动态交互的融合机制。注意力机制（Attention Mechanism）\cite{bahdanau2015neural}因其能够自适应地量化不同特征之间的关联权重，成为多模态融合的核心技术。通过构建跨模态注意力模块，模型可以实现图文语义的细粒度交互。例如，利用文本语义作为引导去检索图像中的关键证据\cite{lu2019vilbert}，或者利用视觉显著区域来增强文本的表达。此外，为了进一步提升模型的鲁棒性，对比学习（Contrastive Learning）和度量学习等方法也被引入\cite{khattar2019mvae}，用于约束不同模态在共享空间中的全局表征分布，从而更精准地捕获模态间的一致性。Wang 等人\cite{wang2018eann} 提出的 EANN（Event Adversarial Neural Network）模型通过引入事件对抗训练分支，使得文本和视觉特征提取器能够学习到对特定事件不敏感的通用鉴伪特征，从而提升模型对新兴事件的泛化能力。
+
+\subsection{现有研究的不足与挑战}
+
+尽管多模态谣言检测已取得长足进步，但从实际应用的角度审视，现有研究仍然存在以下几个方面的不足：
+
+\begin{enumerate}
+    \item \textbf{特征融合的浅层化问题}：当前多模态融合的主流方法仍然停留在简单的特征向量拼接或粗粒度的交互层面。这种"先提取、后拼接"的范式未能充分利用跨模态信息在高维语义空间中的细粒度关联。文本中的关键实体（如人物、地点、数字）与图像中的对应视觉区域之间的隐式映射关系往往被忽略。
+    \item \textbf{模态间语义错配的鲁棒性问题}：现有模型在面对"图文明面上一致但实质不符"的高度迷惑性谣言时，判别鲁棒性不足。特别是当造谣者利用精心挑选的真实图片搭配虚假文本时，模型容易被表面的图文相关性所误导。
+    \item \textbf{图文证据链构建的缺失}：绝大多数方法仅关注训练阶段是否有监督信号，而忽视了对预测结果的细粒度可解释性。当模型判定一条信息为谣言时，用户无法获知是文本中的哪个片段或图像中的哪个区域触发了该判定。
+    \item \textbf{工程化落地的可用性问题}：现有研究多聚焦于离线数据集上的指标优化，缺乏对系统实时响应性能、用户交互体验和跨平台部署适应性等工程实践维度的关注。
+\end{enumerate}
+
+针对上述挑战，本文设计了一种基于文本引导视觉注意力的多模态深度融合模型，并在此基础上构建了具备实时推理与可视化结果展示能力的谣言监测原型系统。
+
+\section{本文的主要工作与创新点}
+
+针对现有社交媒体多模态谣言检测方法中存在的特征融合浅层化、图文语义错配以及工程落地难度大等问题，本文深入研究了基于深度学习的多模态特征交互机制，设计并实现了一套具备实际应用价值的谣言监测系统。主要工作与创新点如下：
+
+\begin{enumerate}
+    \item \textbf{构建了基于 BERT 与 ResNet 的多模态特征提取基座}：针对社交媒体数据碎片化特征明显的痛点，本文在文本端采用预训练的 BERT 模型深入捕捉上下文深层语义，并采用选择性微调策略在有限数据下高效适配下游任务；在图像端，利用深层残差网络 ResNet-50 提取保留空间位置信息的视觉特征图，为跨模态交互奠定了坚实的基础。
+    \item \textbf{提出了一种文本引导的视觉注意力融合机制}：为了克服传统直接拼接策略导致的语义鸿沟问题，本文设计了一种非对称的跨模态融合模块。该机制将高维文本语义作为查询条件，基于加性注意力范式动态引导视觉特征的空间权重分配，迫使模型自适应地聚焦于图像中与文本描述最相关的关键鉴伪区域，实现图文特征的深度细粒度对齐。
+    \item \textbf{完成了系统的消融实验与定量对比验证}：通过在公开微博多模态数据集上与 Text-Only BERT、Image-Only ResNet、特征拼接基线以及 EANN 等公开方法进行全面的定量对比，系统性地验证了所提出融合策略的有效性与各组件的贡献度。
+    \item \textbf{设计并实现了具备可视化界面的监测系统}：在上述模型训练的基础上，本项目完成了一个可视化的谣言检测界面。基于 Python 环境与 PyTorch 框架，整合特征提取与检测推理模块，并开发了直观的图形用户界面。系统支持单条数据的实时检测与结果展示，验证了算法模型的实用性。
+\end{enumerate}
+
+\section{论文组织结构}
+
+本文的组织结构安排如图~\ref{fig:chapter_framework} 所示，各章节之间的逻辑关系以自上而下的方式组织：第一章提出问题、第二章准备技术基础、第三章设计解决方案、第四章验证方案效果、第五章展示工程化成果、第六章总结全文。
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=0.7cm,
+        chap/.style={draw=blue!50, rounded corners=3pt, fill=blue!5, minimum width=8cm, minimum height=0.75cm, align=center, font=\small\sffamily},
+        arrow/.style={-{Stealth[length=2.5pt,width=3pt]}, thick, draw=blue!40}
+    ]
+        \node[chap] (ch1) {第一章 绪论：提出问题、梳理现状};
+        \node[chap, below=of ch1] (ch2) {第二章 相关技术基础：理论准备};
+        \node[chap, below=of ch2] (ch3) {第三章 多模态模型设计：方案构建};
+        \node[chap, below=of ch3] (ch4) {第四章 实验设计与结果分析：效果验证};
+        \node[chap, below=of ch4] (ch5) {第五章 系统实现：工程化落地};
+        \node[chap, below=of ch5] (ch6) {第六章 总结与展望：回顾与前瞻};
+
+        \draw[arrow] (ch1) -- (ch2);
+        \draw[arrow] (ch2) -- (ch3);
+        \draw[arrow] (ch3) -- (ch4);
+        \draw[arrow] (ch4) -- (ch5);
+        \draw[arrow] (ch5) -- (ch6);
+    \end{tikzpicture}
+    \caption{论文章节组织结构及逻辑关系}
+    \label{fig:chapter_framework}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{第一章 绪论}：阐述研究背景和意义，通过数据可视化展示网络谣言传播的当前态势，系统梳理国内外单模态与多模态谣言检测的研究现状，并归纳现有方法的不足与挑战，最后概括本文的主要工作与创新点。
+    \item \textbf{第二章 相关技术基础}：介绍系统实现所依赖的核心理论，包括 Transformer 编码器架构、BERT 预训练语言模型、残差网络 ResNet 以及自注意力与加性注意力两种机制的数学原理，为后续模型设计奠定理论基础。
+    \item \textbf{第三章 基于文本引导注意力的多模态模型设计}：详细阐述本文算法的核心架构，包括双塔式特征提取、文本引导视觉注意力融合模块的数学推导以及分类器设计，并通过算法伪代码说明整体的前向传播流程。
+    \item \textbf{第四章 实验设计与结果分析}：介绍实验数据集来源与预处理方案，定义评估指标体系，通过消融实验、对比实验以及可视化分析（注意力热力图、t-SNE 特征分布）全面验证模型的有效性及各组件的贡献。
+    \item \textbf{第五章 社交媒体谣言监测系统实现}：展示系统的总体架构设计、核心功能模块的开发细节以及可视化界面的实现流程，并通过多场景测试截图验证系统的实际运行效果。
+    \item \textbf{第六章 总结与展望}：总结全文研究工作，以定量结果汇总表的形式呈现核心成果，从数据、模型、评估和部署四个维度客观分析研究的局限性，并对未来研究方向进行展望。
+\end{itemize}
